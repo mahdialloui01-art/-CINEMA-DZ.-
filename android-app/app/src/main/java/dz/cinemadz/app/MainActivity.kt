@@ -4,7 +4,9 @@ import android.app.Activity
 import android.os.Bundle
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
+import android.view.View
 import android.view.ViewGroup
 import android.widget.*
 import android.text.Editable
@@ -13,37 +15,41 @@ import android.text.TextWatcher
 data class CinemaTitle(val name: String, val type: String, val year: String, val description: String, val seasons: Int = 0)
 
 class MainActivity : Activity() {
-    private val bg = Color.rgb(8, 11, 18)
-    private val panel = Color.rgb(20, 27, 40)
-    private val gold = Color.rgb(232, 182, 90)
-    private val muted = Color.rgb(160, 170, 188)
+    private val bg = Color.rgb(8, 10, 16)
+    private val surface = Color.rgb(19, 23, 34)
+    private val surface2 = Color.rgb(27, 33, 47)
+    private val gold = Color.rgb(239, 185, 91)
+    private val white = Color.rgb(247, 248, 251)
+    private val muted = Color.rgb(151, 161, 180)
     private lateinit var body: LinearLayout
+    private lateinit var nav: LinearLayout
     private var tab = "الرئيسية"
     private val favorites = mutableSetOf<String>()
+
     private val films = listOf(
-        CinemaTitle("Big Buck Bunny", "فيلم مفتوح الحقوق", "2008", "رسوم متحركة من Blender Foundation"),
-        CinemaTitle("Sintel", "فيلم مفتوح الحقوق", "2010", "مغامرة خيالية من Blender Foundation"),
+        CinemaTitle("Big Buck Bunny", "فيلم مفتوح الحقوق", "2008", "مغامرة رسوم متحركة من Blender Foundation"),
+        CinemaTitle("Sintel", "فيلم مفتوح الحقوق", "2010", "رحلة خيالية مؤثرة من Blender Foundation"),
         CinemaTitle("Tears of Steel", "فيلم مفتوح الحقوق", "2012", "خيال علمي من Blender Foundation")
     )
     private val shows = listOf(
-        CinemaTitle("Vikings", "مسلسل", "2013", "ملحمة تاريخية", 6),
-        CinemaTitle("Game of Thrones", "مسلسل", "2011", "فانتازيا وصراع على العرش", 8),
-        CinemaTitle("The 100", "مسلسل", "2014", "خيال علمي وبقاء", 7),
-        CinemaTitle("Breaking Bad", "مسلسل", "2008", "دراما وجريمة", 5),
-        CinemaTitle("Prison Break", "مسلسل", "2005", "إثارة وتشويق", 5),
-        CinemaTitle("Peaky Blinders", "مسلسل", "2013", "دراما عصابات", 6),
-        CinemaTitle("The Walking Dead", "مسلسل", "2010", "رعب وبقاء", 11),
-        CinemaTitle("Dark", "مسلسل", "2017", "غموض وخيال علمي", 3),
-        CinemaTitle("Stranger Things", "مسلسل", "2016", "خيال علمي", 5),
-        CinemaTitle("House of the Dragon", "مسلسل", "2022", "من عالم ويستروس", 2),
-        CinemaTitle("Sherlock", "مسلسل", "2010", "تحقيقات وجريمة", 4),
-        CinemaTitle("Lost", "مسلسل", "2004", "غموض ومغامرة", 6),
-        CinemaTitle("The Sopranos", "مسلسل", "1999", "دراما الجريمة", 6),
-        CinemaTitle("Money Heist", "مسلسل", "2017", "سرقة وإثارة", 5),
-        CinemaTitle("Squid Game", "مسلسل", "2021", "دراما وتشويق", 2),
-        CinemaTitle("The Witcher", "مسلسل", "2019", "فانتازيا ومغامرة", 4),
-        CinemaTitle("Better Call Saul", "مسلسل", "2015", "دراما قانونية", 6),
-        CinemaTitle("Vikings: Valhalla", "مسلسل", "2022", "دراما تاريخية", 3),
+        CinemaTitle("Vikings", "مسلسل", "2013", "ملحمة تاريخية عن عالم الفايكنغ", 6),
+        CinemaTitle("Game of Thrones", "مسلسل", "2011", "صراع الممالك والعرش الحديدي", 8),
+        CinemaTitle("The 100", "مسلسل", "2014", "النجاة بعد نهاية العالم", 7),
+        CinemaTitle("Breaking Bad", "مسلسل", "2008", "دراما الجريمة والتحولات", 5),
+        CinemaTitle("Prison Break", "مسلسل", "2005", "خطة هروب مليئة بالتشويق", 5),
+        CinemaTitle("Peaky Blinders", "مسلسل", "2013", "عالم العصابات في برمنغهام", 6),
+        CinemaTitle("The Walking Dead", "مسلسل", "2010", "البقاء في عالم مليء بالمخاطر", 11),
+        CinemaTitle("Dark", "مسلسل", "2017", "غموض وأسرار عبر الزمن", 3),
+        CinemaTitle("Stranger Things", "مسلسل", "2016", "أسرار خارقة في بلدة صغيرة", 5),
+        CinemaTitle("House of the Dragon", "مسلسل", "2022", "حكاية آل تارغاريان", 2),
+        CinemaTitle("Sherlock", "مسلسل", "2010", "تحقيقات وذكاء استثنائي", 4),
+        CinemaTitle("Lost", "مسلسل", "2004", "لغز جزيرة مجهولة", 6),
+        CinemaTitle("The Sopranos", "مسلسل", "1999", "دراما الجريمة والعائلة", 6),
+        CinemaTitle("Money Heist", "مسلسل", "2017", "أكبر عملية سرقة", 5),
+        CinemaTitle("Squid Game", "مسلسل", "2021", "لعبة بقاء قاسية", 2),
+        CinemaTitle("The Witcher", "مسلسل", "2019", "فانتازيا ووحوش وسحر", 4),
+        CinemaTitle("Better Call Saul", "مسلسل", "2015", "دراما المحاماة والجريمة", 6),
+        CinemaTitle("Vikings: Valhalla", "مسلسل", "2022", "ملحمة تاريخية جديدة", 3),
         CinemaTitle("Chernobyl", "مسلسل قصير", "2019", "دراما تاريخية", 1)
     )
 
@@ -51,165 +57,251 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         window.statusBarColor = bg
         window.navigationBarColor = bg
+        window.decorView.systemUiVisibility = 0
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(bg) }
-        val header = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(18), dp(20), dp(14)) }
-        header.addView(TextView(this).apply {
-            text = "CINEMA DZ"
-            textSize = 25f
-            letterSpacing = .12f
-            setTextColor(gold)
-            typeface = Typeface.DEFAULT_BOLD
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(20), dp(15), dp(20), dp(12))
+        }
+        val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        brand.addView(TextView(this).apply {
+            text = "CINEMA DZ"; textSize = 23f; letterSpacing = .13f
+            setTextColor(gold); typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
         })
-        header.addView(TextView(this).apply { text = "عالم الأفلام والمسلسلات بين يديك"; textSize = 12f; setTextColor(muted) })
+        brand.addView(TextView(this).apply { text = "سينما العالم في مكان واحد"; textSize = 11f; setTextColor(muted) })
+        header.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
+        header.addView(TextView(this).apply {
+            text = "DZ"; textSize = 12f; typeface = Typeface.DEFAULT_BOLD; setTextColor(bg)
+            gravity = Gravity.CENTER; background = shape(gold, 14); 
+        }, LinearLayout.LayoutParams(dp(42), dp(38)))
         root.addView(header)
-        val scroll = ScrollView(this)
-        body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(8), dp(18), dp(18)) }
+
+        val scroll = ScrollView(this).apply { isFillViewport = true; clipToPadding = false }
+        body = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(8), dp(18), dp(22))
+        }
         scroll.addView(body)
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
-        val nav = LinearLayout(this).apply { gravity = Gravity.CENTER; setBackgroundColor(panel) }
-        listOf("الرئيسية", "بحث", "المفضلة").forEach { label ->
-            val b = Button(this).apply {
-                text = label; isAllCaps = false; setTextColor(if (label == tab) gold else Color.WHITE)
-                setBackgroundColor(Color.TRANSPARENT)
-                setOnClickListener {
-                    tab = label
-                    when (label) {
-                        "الرئيسية" -> home()
-                        "بحث" -> search()
-                        else -> favoritesScreen()
-                    }
-                    for (i in 0 until nav.childCount) {
-                        val x = nav.getChildAt(i) as Button
-                        x.setTextColor(if (x.text == tab) gold else Color.WHITE)
-                    }
-                }
-            }
-            nav.addView(b, LinearLayout.LayoutParams(0, dp(50), 1f))
+
+        nav = LinearLayout(this).apply {
+            gravity = Gravity.CENTER
+            setPadding(dp(8), dp(7), dp(8), dp(7))
+            background = shape(surface, 22)
         }
-        root.addView(nav)
+        val navWrap = FrameLayout(this).apply {
+            setPadding(dp(12), dp(7), dp(12), dp(8))
+            setBackgroundColor(bg)
+        }
+        listOf("الرئيسية", "بحث", "المفضلة").forEach { label ->
+            val b = TextView(this).apply {
+                text = label; gravity = Gravity.CENTER; textSize = 12f
+                setTextColor(if (label == tab) bg else muted)
+                typeface = Typeface.DEFAULT_BOLD
+                background = if (label == tab) shape(gold, 16) else shape(Color.TRANSPARENT, 16)
+                setOnClickListener { selectTab(label) }
+            }
+            nav.addView(b, LinearLayout.LayoutParams(0, dp(44), 1f))
+        }
+        navWrap.addView(nav, FrameLayout.LayoutParams(-1, -2))
+        root.addView(navWrap)
         setContentView(root)
         home()
     }
 
-    private fun title(text: String) {
-        body.addView(TextView(this).apply {
-            this.text = text; textSize = 20f; setTextColor(Color.WHITE)
-            typeface = Typeface.DEFAULT_BOLD; setPadding(0, dp(14), 0, dp(12))
+    private fun selectTab(label: String) {
+        tab = label
+        when (label) { "الرئيسية" -> home(); "بحث" -> search(); else -> favoritesScreen() }
+        for (i in 0 until nav.childCount) {
+            val v = nav.getChildAt(i) as TextView
+            val selected = v.text == tab
+            v.setTextColor(if (selected) bg else muted)
+            v.background = shape(if (selected) gold else Color.TRANSPARENT, 16)
+        }
+    }
+
+    private fun shape(color: Int, radius: Int): GradientDrawable =
+        GradientDrawable().apply { setColor(color); cornerRadius = dp(radius).toFloat() }
+
+    private fun gradient(c1: Int, c2: Int, radius: Int): GradientDrawable =
+        GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(c1, c2)).apply {
+            cornerRadius = dp(radius).toFloat()
+        }
+
+    private fun label(text: String, size: Float = 14f, color: Int = white, bold: Boolean = false): TextView =
+        TextView(this).apply {
+            this.text = text; textSize = size; setTextColor(color)
+            if (bold) typeface = Typeface.DEFAULT_BOLD
+        }
+
+    private fun heading(text: String, action: String? = null, onAction: (() -> Unit)? = null) {
+        val row = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(22), 0, dp(12)) }
+        row.addView(label(text, 18f, white, true), LinearLayout.LayoutParams(0, -2, 1f))
+        if (action != null) row.addView(label(action, 12f, gold, true).apply {
+            setPadding(dp(8), dp(6), 0, dp(6)); setOnClickListener { onAction?.invoke() }
         })
+        body.addView(row)
+    }
+
+    private fun hero() {
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(19), dp(20), dp(18))
+            background = gradient(Color.rgb(73, 48, 28), Color.rgb(28, 31, 44), 24)
+        }
+        box.addView(label("وجهتك لعالم الترفيه", 12f, gold, true))
+        box.addView(label("أفلام ومسلسلات\nتستحق المشاهدة", 25f, white, true).apply {
+            setPadding(0, dp(12), 0, dp(7))
+        })
+        box.addView(label("اكتشف عناوين عالمية، واحفظ أعمالك المفضلة في مكتبة واحدة.", 12f, Color.rgb(218, 218, 222)))
+        val btn = TextView(this).apply {
+            text = "استكشف المكتبة  ›"; gravity = Gravity.CENTER; textSize = 13f
+            typeface = Typeface.DEFAULT_BOLD; setTextColor(bg); background = shape(gold, 14)
+            setPadding(dp(17), dp(11), dp(17), dp(11)); setOnClickListener { search() }
+        }
+        box.addView(btn, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(17) })
+        body.addView(box)
     }
 
     private fun home() {
         body.removeAllViews()
-        title("اكتشف CINEMA DZ")
-        val input = EditText(this).apply {
-            hint = "ابحث عن فيلم أو مسلسل"; setSingleLine(); setTextColor(Color.WHITE)
-            setHintTextColor(muted); setPadding(dp(14), 0, dp(14), 0); setBackgroundColor(panel)
-            setOnEditorActionListener { _, _, _ -> search(text.toString()); true }
-        }
-        body.addView(input, LinearLayout.LayoutParams(-1, dp(50)))
-        title("أفلام مفتوحة الحقوق")
-        films.forEach { card(it) }
-        title("مسلسلات عالمية")
-        shows.forEach { card(it) }
+        hero()
+        heading("أفلام مفتوحة الحقوق", "عرض الكل") { search(" ") }
+        films.forEach { posterCard(it) }
+        heading("مسلسلات عالمية", "كل المسلسلات") { search("") }
+        shows.forEach { posterCard(it) }
+        message("ملاحظة: تفاصيل الأعمال ظاهرة في الكتالوج، لكن تشغيل الحلقات يحتاج إلى مصادر مشاهدة مرخّصة.")
     }
 
     private fun search(initial: String = "") {
         body.removeAllViews()
-        title("البحث")
+        heading("ابحث واكتشف")
         val input = EditText(this).apply {
-            hint = "اكتب اسم العمل"; setSingleLine(); setTextColor(Color.WHITE)
-            setHintTextColor(muted); setPadding(dp(14), 0, dp(14), 0); setBackgroundColor(panel)
-            setText(initial)
+            hint = "اكتب اسم فيلم أو مسلسل"; setSingleLine(); textSize = 14f
+            setTextColor(white); setHintTextColor(muted); setPadding(dp(15), 0, dp(15), 0)
+            background = shape(surface2, 16)
         }
-        body.addView(input, LinearLayout.LayoutParams(-1, dp(50)))
+        body.addView(input, LinearLayout.LayoutParams(-1, dp(52)))
         val results = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         body.addView(results)
         fun filter(q: String) {
             results.removeAllViews()
-            (films + shows).filter { it.name.contains(q, true) }.forEach { card(it, results) }
+            val found = (films + shows).filter { it.name.contains(q, true) }
+            if (found.isEmpty()) results.addView(label("لا توجد نتائج مطابقة.", 13f, muted).apply { setPadding(0, dp(20), 0, 0) })
+            found.forEach { posterCard(it, results) }
         }
         input.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { filter(s.toString()) }
             override fun afterTextChanged(s: Editable?) {}
         })
+        input.setText(initial)
+        input.setSelection(input.text.length)
         filter(initial)
     }
 
     private fun favoritesScreen() {
         body.removeAllViews()
-        title("المفضلة")
+        heading("قائمة المفضلة")
         val saved = (films + shows).filter { favorites.contains(it.name) }
-        if (saved.isEmpty()) message("قائمتك فارغة. اضغط ☆ لإضافة عمل.")
-        saved.forEach { card(it) }
+        if (saved.isEmpty()) message("لم تحفظ أي عمل بعد. اضغط ☆ على العمل لإضافته إلى قائمتك.")
+        saved.forEach { posterCard(it) }
     }
 
-    private fun card(item: CinemaTitle, parent: LinearLayout = body) {
-        val box = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; setPadding(dp(15), dp(13), dp(15), dp(12)); setBackgroundColor(panel)
+    private fun posterCard(item: CinemaTitle, parent: LinearLayout = body) {
+        val outer = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(11), dp(11), dp(11), dp(11)); background = shape(surface, 19)
         }
-        box.addView(TextView(this).apply {
-            text = item.name; textSize = 17f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
-        })
-        box.addView(TextView(this).apply {
-            text = item.type + "  •  " + item.year + if (item.seasons > 0) "  •  " + item.seasons + " مواسم" else ""
-            textSize = 11f; setTextColor(gold); setPadding(0, dp(5), 0, dp(5))
-        })
-        box.addView(TextView(this).apply { text = item.description; textSize = 12f; setTextColor(muted) })
-        val row = LinearLayout(this).apply { gravity = Gravity.END }
-        row.addView(Button(this).apply {
-            text = if (favorites.contains(item.name)) "★" else "☆"; isAllCaps = false; setTextColor(gold)
+        val art = FrameLayout(this).apply {
+            background = gradient(
+                if (item.seasons > 0) Color.rgb(76, 57, 43) else Color.rgb(34, 57, 76),
+                Color.rgb(19, 23, 35), 14
+            )
+        }
+        val initials = item.name.split(" ").take(2).mapNotNull { it.firstOrNull()?.toString() }.joinToString("")
+        art.addView(label(initials.uppercase(), 23f, gold, true).apply { gravity = Gravity.CENTER })
+        outer.addView(art, LinearLayout.LayoutParams(dp(82), dp(106)))
+        val info = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), 0, dp(5), 0) }
+        info.addView(label(item.name, 15f, white, true))
+        info.addView(label(item.type + "  •  " + item.year, 10f, gold).apply { setPadding(0, dp(6), 0, dp(6)) })
+        info.addView(label(item.description, 11f, muted))
+        info.addView(label(if (item.seasons > 0) item.seasons.toString() + " مواسم" else "فيلم", 10f, muted).apply { setPadding(0, dp(7), 0, 0) })
+        outer.addView(info, LinearLayout.LayoutParams(0, -2, 1f))
+        val actions = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER }
+        actions.addView(TextView(this).apply {
+            text = if (favorites.contains(item.name)) "★" else "☆"; textSize = 22f
+            gravity = Gravity.CENTER; setTextColor(gold); setPadding(dp(5), dp(3), dp(5), dp(8))
             setOnClickListener {
                 if (!favorites.add(item.name)) favorites.remove(item.name)
                 text = if (favorites.contains(item.name)) "★" else "☆"
             }
         })
-        row.addView(Button(this).apply {
-            text = if (item.seasons > 0) "المواسم والحلقات" else "التفاصيل"
-            isAllCaps = false; setTextColor(gold); setOnClickListener { details(item) }
+        actions.addView(TextView(this).apply {
+            text = "›"; textSize = 23f; gravity = Gravity.CENTER; setTextColor(white)
+            setOnClickListener { details(item) }
         })
-        box.addView(row)
-        val lp = LinearLayout.LayoutParams(-1, -2)
-        lp.bottomMargin = dp(10)
-        parent.addView(box, lp)
+        outer.addView(actions, LinearLayout.LayoutParams(dp(28), -2))
+        val lp = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) }
+        parent.addView(outer, lp)
+        outer.setOnClickListener { details(item) }
     }
 
     private fun details(item: CinemaTitle) {
         body.removeAllViews()
-        title(item.name)
+        val back = label("‹  رجوع", 13f, gold, true).apply {
+            setPadding(0, dp(8), 0, dp(16)); setOnClickListener { home() }
+        }
+        body.addView(back)
+        val banner = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+            setPadding(dp(20), dp(34), dp(20), dp(34))
+            background = gradient(Color.rgb(78, 52, 31), Color.rgb(24, 29, 43), 22)
+        }
+        banner.addView(label(item.name, 24f, white, true))
+        banner.addView(label(item.type + "  •  " + item.year, 12f, gold).apply { setPadding(0, dp(9), 0, 0) })
+        body.addView(banner)
+        heading("عن العمل")
         message(item.description)
         if (item.seasons > 0) {
-            title("اختر الموسم")
+            heading("المواسم")
             val episodes = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
             for (s in 1..item.seasons) {
-                body.addView(Button(this).apply {
-                    text = "الموسم " + s; isAllCaps = false; setTextColor(gold)
+                val season = TextView(this).apply {
+                    text = "الموسم  $s     +"; textSize = 14f; setTextColor(white)
+                    setPadding(dp(15), dp(15), dp(15), dp(15)); background = shape(surface, 14)
                     setOnClickListener {
                         episodes.removeAllViews()
-                        episodes.addView(TextView(this@MainActivity).apply {
-                            text = "حلقات الموسم " + s; textSize = 18f; setTextColor(gold)
-                        })
-                        for (e in 1..10) episodes.addView(Button(this@MainActivity).apply {
-                            text = "الحلقة " + e; isAllCaps = false; setTextColor(Color.WHITE)
+                        headingIn(episodes, "حلقات الموسم $s")
+                        for (e in 1..10) episodes.addView(TextView(this@MainActivity).apply {
+                            text = "▶   الحلقة $e"; textSize = 13f; setTextColor(muted)
+                            setPadding(dp(15), dp(13), dp(15), dp(13))
                             setOnClickListener {
                                 Toast.makeText(this@MainActivity, "الحلقة غير متاحة حتى إضافة مصدر مرخّص.", Toast.LENGTH_LONG).show()
                             }
                         })
                     }
-                })
+                }
+                body.addView(season, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
             }
             body.addView(episodes)
         } else {
             message("هذا العنوان مدرج في الكتالوج. لم تتم إضافة رابط مشاهدة مباشر مرخّص بعد.")
-            body.addView(Button(this).apply {
-                text = "مشاهدة داخل التطبيق"; isAllCaps = false; setTextColor(Color.BLACK); setBackgroundColor(gold)
+            body.addView(TextView(this).apply {
+                text = "مشاهدة داخل التطبيق"; gravity = Gravity.CENTER; textSize = 14f
+                typeface = Typeface.DEFAULT_BOLD; setTextColor(bg); background = shape(gold, 15)
+                setPadding(dp(16), dp(14), dp(16), dp(14))
                 setOnClickListener { Toast.makeText(this@MainActivity, "أضف مصدر فيديو مرخّص لتفعيل المشاهدة.", Toast.LENGTH_LONG).show() }
             })
         }
     }
 
+    private fun headingIn(parent: LinearLayout, text: String) {
+        parent.addView(label(text, 16f, gold, true).apply { setPadding(0, dp(12), 0, dp(8)) })
+    }
+
     private fun message(text: String) {
-        body.addView(TextView(this).apply { this.text = text; textSize = 13f; setTextColor(muted); setPadding(0, dp(5), 0, dp(12)) })
+        body.addView(label(text, 12f, muted).apply { setPadding(0, dp(8), 0, dp(15)) })
     }
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
