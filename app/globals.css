@@ -24,3 +24,18 @@
 .series-detail-art>a:not(.primary){color:var(--gold);text-decoration:underline;display:inline-block;margin-inline-start:14px}
 
 .season-picker{margin:18px 0 22px;padding:16px;background:#0b111b;border:1px solid var(--line);border-radius:12px}.season-picker>strong{display:block;margin-bottom:12px;color:#f4f6fa}.season-buttons{display:flex;gap:8px;flex-wrap:wrap;max-height:150px;overflow:auto}.season-buttons button{background:#172131;border:1px solid #2a3545;color:#d6deea;border-radius:8px;padding:8px 11px;font-size:12px;cursor:pointer}.season-buttons button.chosen{background:var(--gold);border-color:var(--gold);color:#17120a;font-weight:800}.season-result{margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}.season-result>span{color:var(--gold);font-weight:800}.season-result p{font-size:12px;color:var(--muted);line-height:1.8}.season-result .primary{display:inline-flex;margin-top:4px}
+
+
+.episode-browser{margin:16px 0;padding:16px;background:#0b111b;border:1px solid var(--line);border-radius:12px}
+.episode-browser>strong{display:block;margin-bottom:12px}
+.episode-list{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.episode-list button,.server-list button{background:#172131;border:1px solid #2a3545;color:#d6deea;border-radius:8px;padding:9px 7px;font-size:12px;cursor:pointer}
+.episode-list button.chosen,.server-list button.chosen{background:var(--gold);border-color:var(--gold);color:#17120a;font-weight:800}
+.server-list{display:flex;gap:8px;flex-wrap:wrap;align-items:stretch;margin:14px 0}
+.server-list>b{width:100%;font-size:12px;color:#e8b65a}
+.server-list button{display:flex;flex-direction:column;gap:3px;min-width:105px}
+.server-list button small{font-size:9px;opacity:.75}
+.player-placeholder{aspect-ratio:16/9;background:#030507;border:1px solid #263244;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:#dce3ec;text-align:center;padding:16px}
+.player-placeholder>span{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;background:#e8b65a;color:#17120a;font-size:20px}
+.player-placeholder small{font-size:11px;color:#9aa5b5}
+@media(max-width:720px){.episode-list{grid-template-columns:repeat(3,minmax(0,1fr))}.server-list button{flex:1}}
