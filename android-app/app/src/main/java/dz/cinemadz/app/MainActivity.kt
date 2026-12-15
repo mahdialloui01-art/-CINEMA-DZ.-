@@ -12,7 +12,7 @@ import android.widget.*
 import android.text.Editable
 import android.text.TextWatcher
 
-data class CinemaTitle(val name: String, val type: String, val year: String, val description: String, val seasons: Int = 0)
+data class CinemaTitle(val name: String, val type: String, val year: String, val description: String, val seasons: Int = 0, val episodeCounts: List<Int> = emptyList())
 
 class MainActivity : Activity() {
     private val bg = Color.rgb(8, 10, 16)
@@ -32,7 +32,7 @@ class MainActivity : Activity() {
         CinemaTitle("Tears of Steel", "فيلم مفتوح الحقوق", "2012", "خيال علمي من Blender Foundation")
     )
     private val shows = listOf(
-        CinemaTitle("Vikings", "مسلسل", "2013", "ملحمة تاريخية عن عالم الفايكنغ", 6),
+        CinemaTitle("Vikings", "مسلسل كامل", "2013–2020", "الملحمة التاريخية الكاملة: 6 مواسم و89 حلقة.", 6, listOf(9, 10, 10, 20, 20, 20)),
         CinemaTitle("Game of Thrones", "مسلسل", "2011", "صراع الممالك والعرش الحديدي", 8),
         CinemaTitle("The 100", "مسلسل", "2014", "النجاة بعد نهاية العالم", 7),
         CinemaTitle("Breaking Bad", "مسلسل", "2008", "دراما الجريمة والتحولات", 5),
@@ -273,8 +273,8 @@ class MainActivity : Activity() {
                     setOnClickListener {
                         episodes.removeAllViews()
                         headingIn(episodes, "حلقات الموسم $s")
-                        for (e in 1..10) episodes.addView(TextView(this@MainActivity).apply {
-                            text = "▶   الحلقة $e"; textSize = 13f; setTextColor(muted)
+                        val episodeTotal = item.episodeCounts.getOrNull(s - 1) ?: 10\n                        for (e in 1..episodeTotal) episodes.addView(TextView(this@MainActivity).apply {
+                            text = "▶   الحلقة $e من $episodeTotal"; textSize = 13f; setTextColor(muted)
                             setPadding(dp(15), dp(13), dp(15), dp(13))
                             setOnClickListener {
                                 Toast.makeText(this@MainActivity, "الحلقة غير متاحة حتى إضافة مصدر مرخّص.", Toast.LENGTH_LONG).show()
