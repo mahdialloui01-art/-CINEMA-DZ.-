@@ -9,3 +9,16 @@
 .license-note{background:#202b3b;padding:14px;border-radius:9px;color:#e2d5b8!important}
 .license-note a{color:var(--gold);text-decoration:underline}
 @media(max-width:720px){.modal .film-details{padding:18px}.player-wrap{aspect-ratio:16/9}}
+
+.series-art{height:100%;width:100%;display:flex;flex-direction:column;justify-content:flex-end;padding:18px;background:radial-gradient(circle at 70% 18%,#8b632d 0,transparent 35%),linear-gradient(145deg,#26364b,#101722 65%,#080b12);position:relative;z-index:0}
+.series-art:before{content:"";position:absolute;inset:10px;border:1px solid #e8b65a55;border-radius:8px;pointer-events:none}
+.series-art span,.series-detail-art>span{color:var(--gold);font-size:10px;letter-spacing:1px;position:relative}
+.series-art strong{font-size:clamp(16px,2vw,23px);line-height:1.2;text-shadow:0 2px 10px #000;position:relative}
+.series-art small{color:#d4d9e0;font-size:10px;margin-top:6px;position:relative}
+.series-detail-art{grid-column:1/-1;padding:34px;background:radial-gradient(circle at 80% 10%,#8b632d55,transparent 40%),linear-gradient(145deg,#1b293b,#111722);min-height:330px}
+.series-detail-art h2{font-size:34px;margin:12px 0}
+.series-detail-art p{color:#c0c8d3;line-height:1.9;font-size:14px}
+.series-facts{display:flex;flex-wrap:wrap;gap:12px;margin:22px 0}
+.series-facts b{background:#ffffff10;border:1px solid #ffffff1b;border-radius:9px;padding:9px 13px;font-size:12px}
+.series-detail-art .primary{margin-bottom:12px;text-decoration:none}
+.series-detail-art>a:not(.primary){color:var(--gold);text-decoration:underline;display:inline-block;margin-inline-start:14px}
