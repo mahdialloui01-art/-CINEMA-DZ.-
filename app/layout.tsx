@@ -17,7 +17,8 @@ export const metadata: Metadata = {
     locale: "ar_DZ"
   },
   twitter: { card: "summary_large_image", title: "CINEMA DZ", description: "Discover cinema in Arabic, French and English." },
-  robots: { index: true, follow: true }
+  robots: { index: true, follow: true },
+  verification: process.env.GOOGLE_SITE_VERIFICATION ? { google: process.env.GOOGLE_SITE_VERIFICATION } : undefined
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
