@@ -1,6 +1,8 @@
 package dz.cinemadz.app
 
 import android.app.Activity
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.graphics.Color
 import android.graphics.Typeface
@@ -263,6 +265,21 @@ class MainActivity : Activity() {
         body.addView(banner)
         heading("عن العمل")
         message(item.description)
+        if (item.name == "Vikings") {
+            body.addView(TextView(this).apply {
+                text = "تحقق من المشاهدة عبر Netflix  ↗"
+                gravity = Gravity.CENTER
+                textSize = 14f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(bg)
+                background = shape(gold, 15)
+                setPadding(dp(16), dp(14), dp(16), dp(14))
+                setOnClickListener {
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.netflix.com/dz/title/70301870")))
+                }
+            }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
+            message("هذا رابط صفحة المسلسل الرسمية؛ قد يختلف توفر المشاهدة حسب البلد والحساب.")
+        }
         if (item.seasons > 0) {
             heading("المواسم")
             val episodes = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
