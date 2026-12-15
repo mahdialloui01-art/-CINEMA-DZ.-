@@ -1,6 +1,7 @@
 package dz.cinemadz.app
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -11,6 +12,8 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.*
+import org.json.JSONArray
+import org.json.JSONObject
 import android.text.Editable
 import android.text.TextWatcher
 
@@ -290,12 +293,11 @@ class MainActivity : Activity() {
                     setOnClickListener {
                         episodes.removeAllViews()
                         headingIn(episodes, "حلقات الموسم $s")
-                        val episodeTotal = item.episodeCounts.getOrNull(s - 1) ?: 10\n                        for (e in 1..episodeTotal) episodes.addView(TextView(this@MainActivity).apply {
+                        val episodeTotal = item.episodeCounts.getOrNull(s - 1) ?: 10
+                        for (e in 1..episodeTotal) episodes.addView(TextView(this@MainActivity).apply {
                             text = "▶   الحلقة $e من $episodeTotal"; textSize = 13f; setTextColor(muted)
                             setPadding(dp(15), dp(13), dp(15), dp(13))
-                            setOnClickListener {
-                                Toast.makeText(this@MainActivity, "الحلقة غير متاحة حتى إضافة مصدر مرخّص.", Toast.LENGTH_LONG).show()
-                            }
+                            setOnClickListener { episodeSourcesDialog(item, s, e) }
                         })
                     }
                 }
@@ -311,6 +313,110 @@ class MainActivity : Activity() {
                 setOnClickListener { Toast.makeText(this@MainActivity, "أضف مصدر فيديو مرخّص لتفعيل المشاهدة.", Toast.LENGTH_LONG).show() }
             })
         }
+    }
+
+    private fun sourceKey(item: CinemaTitle, season: Int, episode: Int): String =
+        item.name + "_s" + season + "_e" + episode
+
+    private fun episodeSourcesDialog(item: CinemaTitle, season: Int, episode: Int) {
+        val prefs = getSharedPreferences("cinema_sources", MODE_PRIVATE)
+        val key = sourceKey(item, season, episode)
+        val array = try { JSONArray(prefs.getString(key, "[]") ?: "[]") } catch (_: Exception) { JSONArray() }
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), dp(4))
+        }
+        if (array.length() == 0) {
+            content.addView(label("لا توجد سيرفرات مضافة لهذه الحلقة بعد.", 13f, muted))
+        } else {
+            for (i in 0 until array.length()) {
+                val obj = array.optJSONObject(i) ?: continue
+                val serverName = obj.optString("name", "سيرفر " + (i + 1))
+                val link = obj.optString("url", "")
+                content.addView(TextView(this).apply {
+                    text = "▶  " + serverName
+                    textSize = 14f
+                    setTextColor(gold)
+                    setPadding(dp(12), dp(13), dp(12), dp(13))
+                    setOnClickListener {
+                        startActivity(Intent(this@MainActivity, PlayerActivity::class.java)
+                            .putExtra("url", link)
+                            .putExtra("title", item.name + " - الموسم " + season + " - الحلقة " + episode))
+                    }
+                })
+            }
+        }
+        AlertDialog.Builder(this)
+            .setTitle("الموسم " + season + " • الحلقة " + episode)
+            .setView(content)
+            .setPositiveButton("إضافة سيرفر") { _, _ ->
+                authenticateAdmin { addEpisodeServer(item, season, episode) }
+            }
+            .setNegativeButton("إغلاق", null)
+            .show()
+    }
+
+    private fun authenticateAdmin(onAuthorized: () -> Unit) {
+        val prefs = getSharedPreferences("cinema_sources", MODE_PRIVATE)
+        val storedPin = prefs.getString("admin_pin", null)
+        val field = EditText(this).apply {
+            hint = if (storedPin == null) "أنشئ رمز إدارة من 4 أرقام أو أكثر" else "أدخل رمز الإدارة"
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
+        }
+        AlertDialog.Builder(this)
+            .setTitle(if (storedPin == null) "إعداد لوحة الإدارة" else "دخول الإدارة")
+            .setMessage(if (storedPin == null) "الرمز يُحفظ على هذا الهاتف فقط." else "أدخل رمزك السري للمتابعة.")
+            .setView(field)
+            .setPositiveButton(if (storedPin == null) "حفظ الرمز" else "دخول") { _, _ ->
+                val pin = field.text.toString()
+                if (pin.length < 4) {
+                    Toast.makeText(this, "الرمز يجب أن يتكون من 4 أرقام على الأقل.", Toast.LENGTH_LONG).show()
+                } else if (storedPin == null) {
+                    prefs.edit().putString("admin_pin", pin).apply()
+                    onAuthorized()
+                } else if (pin == storedPin) {
+                    onAuthorized()
+                } else {
+                    Toast.makeText(this, "رمز الإدارة غير صحيح.", Toast.LENGTH_LONG).show()
+                }
+            }
+            .setNegativeButton("إلغاء", null)
+            .show()
+    }
+
+    private fun addEpisodeServer(item: CinemaTitle, season: Int, episode: Int) {
+        val fields = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), 0)
+        }
+        val name = EditText(this).apply { hint = "اسم السيرفر (مثلاً Server 1)" }
+        val url = EditText(this).apply {
+            hint = "رابط الفيديو المباشر (https://...)"
+            inputType = android.text.InputType.TYPE_TEXT_VARIATION_URI
+        }
+        fields.addView(name)
+        fields.addView(url)
+        AlertDialog.Builder(this)
+            .setTitle("إضافة مصدر للحلقة")
+            .setView(fields)
+            .setPositiveButton("حفظ") { _, _ ->
+                val link = url.text.toString().trim()
+                val parsed = Uri.parse(link)
+                if ((parsed.scheme != "https" && parsed.scheme != "http") || parsed.host.isNullOrBlank()) {
+                    Toast.makeText(this, "أدخل رابط HTTP أو HTTPS صالحًا.", Toast.LENGTH_LONG).show()
+                } else {
+                    val prefs = getSharedPreferences("cinema_sources", MODE_PRIVATE)
+                    val key = sourceKey(item, season, episode)
+                    val array = try { JSONArray(prefs.getString(key, "[]") ?: "[]") } catch (_: Exception) { JSONArray() }
+                    val serverName = name.text.toString().ifBlank { "سيرفر " + (array.length() + 1) }
+                    array.put(JSONObject().put("name", serverName).put("url", link))
+                    prefs.edit().putString(key, array.toString()).apply()
+                    Toast.makeText(this, "تم حفظ السيرفر على هذا الهاتف.", Toast.LENGTH_LONG).show()
+                    episodeSourcesDialog(item, season, episode)
+                }
+            }
+            .setNegativeButton("إلغاء", null)
+            .show()
     }
 
     private fun headingIn(parent: LinearLayout, text: String) {
