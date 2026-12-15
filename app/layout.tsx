@@ -1,11 +1,23 @@
 import type { Metadata } from "next";
 import "./globals.css";
 
+const siteUrl = "https://cinema-dz.onrender.com";
 export const metadata: Metadata = {
-  title: "CINEMA DZ | اكتشف عالم السينما",
-  description: "اكتشف أعمالاً سينمائية مرخّصة وأفلاماً مجانية من الملكية العامة.",
+  metadataBase: new URL(siteUrl),
+  title: { default: "CINEMA DZ | Discover Cinema", template: "%s | CINEMA DZ" },
+  description: "CINEMA DZ helps you discover licensed films, series and verified public-domain cinema in Arabic, French and English.",
   applicationName: "CINEMA DZ",
-  metadataBase: new URL("https://cinema-dz.onrender.com")
+  alternates: { canonical: "/" },
+  openGraph: {
+    type: "website",
+    url: siteUrl,
+    siteName: "CINEMA DZ",
+    title: "CINEMA DZ | Discover Cinema",
+    description: "Discover licensed cinema and verified public-domain works.",
+    locale: "ar_DZ"
+  },
+  twitter: { card: "summary_large_image", title: "CINEMA DZ", description: "Discover cinema in Arabic, French and English." },
+  robots: { index: true, follow: true }
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
