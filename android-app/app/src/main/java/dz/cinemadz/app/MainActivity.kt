@@ -31,6 +31,7 @@ class MainActivity : Activity() {
     private var tab = "الرئيسية"
     private val favorites = mutableSetOf<String>()
     private var egyBestEpisodes: Map<Int, List<Int>> = emptyMap()
+    private var egyBestEpisodePageUrls: Map<String, String> = emptyMap()
 
     private val films = listOf(
         CinemaTitle("Big Buck Bunny", "فيلم مفتوح الحقوق", "2008", "مغامرة رسوم متحركة من Blender Foundation"),
@@ -345,6 +346,7 @@ class MainActivity : Activity() {
 
                 val targets = if (seasonLinks.isEmpty()) mapOf(1 to baseUrl) else seasonLinks.toSortedMap()
                 val episodesBySeason = linkedMapOf<Int, List<Int>>()
+                val episodePageUrls = linkedMapOf<String, String>()
                 val episodePattern = Regex("(?:الحلقة|episode|ep)[\\s._-]*(\\d+)", RegexOption.IGNORE_CASE)
                 for ((seasonNumber, seasonUrl) in targets) {
                     val seasonDoc = if (seasonUrl == baseUrl) doc else client.newRequest(seasonUrl).get()
@@ -359,12 +361,16 @@ class MainActivity : Activity() {
                                     (titleWords.isEmpty() || titleWords.any { it in href || it in label })
                             }
                     }
-                    val episodeNumbers = episodeLinks.mapNotNull { a ->
+                    val numberedEpisodeLinks = episodeLinks.mapNotNull { a ->
                         val href = try { java.net.URLDecoder.decode(a.attr("href"), "UTF-8") } catch (_: Exception) { a.attr("href") }
-                        episodePattern.find(a.text() + " " + href)?.groupValues?.get(1)?.toIntOrNull()
+                        val number = episodePattern.find(a.text() + " " + href)?.groupValues?.get(1)?.toIntOrNull()
                             ?: Regex("-(\\d+)-").findAll(href).lastOrNull()?.groupValues?.get(1)?.toIntOrNull()
-                    }.filter { it in 1..100 }.distinct()
-                    if (episodeNumbers.isNotEmpty()) episodesBySeason[seasonNumber] = episodeNumbers.sorted()
+                        val pageUrl = a.absUrl("href")
+                        if (number in 1..100 && pageUrl.startsWith("https://www.egybest.co.in/")) number!! to pageUrl else null
+                    }.distinctBy { it.first }
+                    val episodeNumbers = numberedEpisodeLinks.map { it.first }.distinct().sorted()
+                    numberedEpisodeLinks.forEach { (number, pageUrl) -> episodePageUrls["$seasonNumber:$number"] = pageUrl }
+                    if (episodeNumbers.isNotEmpty()) episodesBySeason[seasonNumber] = episodeNumbers
                 }
 
                 runOnUiThread {
@@ -375,6 +381,7 @@ class MainActivity : Activity() {
                             .setPositiveButton("حسنًا", null).show()
                     } else {
                         egyBestEpisodes = episodesBySeason
+                        egyBestEpisodePageUrls = episodePageUrls
                         val summary = episodesBySeason.toSortedMap().entries.joinToString("\n") { "الموسم " + it.key + ": " + it.value.size + " حلقة (الأرقام: " + it.value.joinToString(", ") + ")" }
                         AlertDialog.Builder(this).setTitle("تم تحديث بيانات الكتالوج")
                             .setMessage(summary + "\n\nتم استخدام منطق قراءة الكتالوج من arprov بعد تكييفه. التشغيل يحتاج مصدراً مباشراً مصرحاً به.")
@@ -429,8 +436,68 @@ class MainActivity : Activity() {
             .setPositiveButton("إضافة سيرفر") { _, _ ->
                 authenticateAdmin { addEpisodeServer(item, season, episode) }
             }
+            .setNeutralButton("فحص المصادر المباشرة") { _, _ ->
+                val episodePage = egyBestEpisodePageUrls["$season:$episode"]
+                if (episodePage.isNullOrBlank()) {
+                    AlertDialog.Builder(this).setMessage("لا يتوفر رابط صفحة الحلقة من تحديث الكتالوج. حدّث قائمة الحلقات أولاً.")
+                        .setPositiveButton("حسنًا", null).show()
+                } else {
+                    discoverPublishedDirectSources(item, season, episode, episodePage)
+                }
+            }
             .setNegativeButton("إغلاق", null)
             .show()
+    }
+
+    // Only accepts directly published media URLs found in ordinary page links.
+    // It does not inspect iframes, scripts, player configs, tokens, or protected hosts.
+    private fun discoverPublishedDirectSources(item: CinemaTitle, season: Int, episode: Int, episodePage: String) {
+        val progress = AlertDialog.Builder(this).setTitle("فحص المصادر")
+            .setMessage("جارٍ البحث عن روابط فيديو مباشرة منشورة في صفحة الحلقة...")
+            .setNegativeButton("إخفاء", null).create()
+        progress.show()
+        Thread {
+            try {
+                val doc = org.jsoup.Jsoup.connect(episodePage)
+                    .userAgent("Mozilla/5.0 (Linux; Android 10) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36")
+                    .timeout(15000).get()
+                val directLinks = doc.select("a[href]").mapNotNull { a ->
+                    val link = a.absUrl("href")
+                    val uri = Uri.parse(link)
+                    val path = (uri.path ?: "").lowercase()
+                    val directMedia = path.endsWith(".m3u8") || path.endsWith(".mp4") || path.endsWith(".mpd")
+                    if (directMedia && (uri.scheme == "https" || uri.scheme == "http") && !uri.host.isNullOrBlank()) link else null
+                }.distinct()
+                runOnUiThread {
+                    progress.dismiss()
+                    if (directLinks.isEmpty()) {
+                        AlertDialog.Builder(this).setTitle("لم يتم العثور على رابط مباشر")
+                            .setMessage("لم تعرض صفحة الحلقة روابط MP4 أو HLS أو DASH مباشرة داخل روابط الصفحة العادية. لم يتم فحص المشغلات المضمنة أو تجاوز أي حماية. يمكنك إضافة مصدر مباشر تملك حق استخدامه.")
+                            .setPositiveButton("حسنًا", null).show()
+                    } else {
+                        val prefs = getSharedPreferences("cinema_sources", MODE_PRIVATE)
+                        val key = sourceKey(item, season, episode)
+                        val array = try { JSONArray(prefs.getString(key, "[]") ?: "[]") } catch (_: Exception) { JSONArray() }
+                        directLinks.forEachIndexed { index, link ->
+                            if ((0 until array.length()).none { i -> array.optJSONObject(i)?.optString("url") == link }) {
+                                array.put(JSONObject().put("name", "مصدر مباشر " + (index + 1)).put("url", link))
+                            }
+                        }
+                        prefs.edit().putString(key, array.toString()).apply()
+                        AlertDialog.Builder(this).setTitle("تم العثور على مصادر مباشرة")
+                            .setMessage("أضيفت " + directLinks.size + " روابط مباشرة إلى قائمة الحلقة.")
+                            .setPositiveButton("عرض المصادر") { _, _ -> episodeSourcesDialog(item, season, episode) }.show()
+                    }
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    progress.dismiss()
+                    AlertDialog.Builder(this).setTitle("تعذر فحص صفحة الحلقة")
+                        .setMessage(e.message ?: "خطأ اتصال")
+                        .setPositiveButton("حسنًا", null).show()
+                }
+            }
+        }.start()
     }
 
     private fun authenticateAdmin(onAuthorized: () -> Unit) {
