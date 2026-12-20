@@ -30,7 +30,7 @@ class MainActivity : Activity() {
     private lateinit var nav: LinearLayout
     private var tab = "الرئيسية"
     private val favorites = mutableSetOf<String>()
-    private var egyBestEpisodeCounts: Map<Int, Int> = emptyMap()
+    private var egyBestEpisodes: Map<Int, List<Int>> = emptyMap()
 
     private val films = listOf(
         CinemaTitle("Big Buck Bunny", "فيلم مفتوح الحقوق", "2008", "مغامرة رسوم متحركة من Blender Foundation"),
@@ -284,18 +284,19 @@ class MainActivity : Activity() {
             val episodes = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
             for (s in 1..item.seasons) {
                 val season = TextView(this).apply {
-                    val count = egyBestEpisodeCounts[s] ?: item.episodeCounts.getOrNull(s - 1) ?: 10
+                    val count = egyBestEpisodes[s]?.size ?: item.episodeCounts.getOrNull(s - 1) ?: 10
                     text = "الموسم  $s  •  $count حلقة     +"; textSize = 14f; setTextColor(white)
                     setPadding(dp(15), dp(15), dp(15), dp(15)); background = shape(surface, 14)
                     setOnClickListener {
                         episodes.removeAllViews()
                         headingIn(episodes, "حلقات الموسم $s")
-                        val episodeTotal = egyBestEpisodeCounts[s] ?: item.episodeCounts.getOrNull(s - 1) ?: 10
-                        for (e in 1..episodeTotal) episodes.addView(TextView(this@MainActivity).apply {
+                        val episodeNumbers = egyBestEpisodes[s] ?: (1..(item.episodeCounts.getOrNull(s - 1) ?: 10)).toList()
+                        val episodeTotal = episodeNumbers.size
+                        episodeNumbers.forEach { e -> episodes.addView(TextView(this@MainActivity).apply {
                             text = "▶   الحلقة $e من $episodeTotal"; textSize = 13f; setTextColor(muted)
                             setPadding(dp(15), dp(13), dp(15), dp(13))
                             setOnClickListener { episodeSourcesDialog(item, s, e) }
-                        })
+                        }) }
                     }
                 }
                 body.addView(season, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
@@ -343,7 +344,7 @@ class MainActivity : Activity() {
                 }
 
                 val targets = if (seasonLinks.isEmpty()) mapOf(1 to baseUrl) else seasonLinks.toSortedMap()
-                val counts = linkedMapOf<Int, Int>()
+                val episodesBySeason = linkedMapOf<Int, List<Int>>()
                 val episodePattern = Regex("(?:الحلقة|episode|ep)[\\s._-]*(\\d+)", RegexOption.IGNORE_CASE)
                 for ((seasonNumber, seasonUrl) in targets) {
                     val seasonDoc = if (seasonUrl == baseUrl) doc else client.newRequest(seasonUrl).get()
@@ -363,18 +364,18 @@ class MainActivity : Activity() {
                         episodePattern.find(a.text() + " " + href)?.groupValues?.get(1)?.toIntOrNull()
                             ?: Regex("-(\\d+)-").findAll(href).lastOrNull()?.groupValues?.get(1)?.toIntOrNull()
                     }.filter { it in 1..100 }.distinct()
-                    if (episodeNumbers.isNotEmpty()) counts[seasonNumber] = episodeNumbers.size
+                    if (episodeNumbers.isNotEmpty()) episodesBySeason[seasonNumber] = episodeNumbers.sorted()
                 }
 
                 runOnUiThread {
                     progress.dismiss()
-                    if (counts.isEmpty()) {
+                    if (episodesBySeason.isEmpty()) {
                         AlertDialog.Builder(this).setTitle("لم تُعثر على بيانات حلقات")
                             .setMessage("لم تعرض الصفحة روابط مواسم وحلقات قابلة للقراءة وفق بنية المزوّد. لم يتم استخراج أي رابط تشغيل.")
                             .setPositiveButton("حسنًا", null).show()
                     } else {
-                        egyBestEpisodeCounts = counts
-                        val summary = counts.toSortedMap().entries.joinToString("\n") { "الموسم " + it.key + ": " + it.value + " حلقة" }
+                        egyBestEpisodes = episodesBySeason
+                        val summary = episodesBySeason.toSortedMap().entries.joinToString("\n") { "الموسم " + it.key + ": " + it.value.size + " حلقة (الأرقام: " + it.value.joinToString(", ") + ")" }
                         AlertDialog.Builder(this).setTitle("تم تحديث بيانات الكتالوج")
                             .setMessage(summary + "\n\nتم استخدام منطق قراءة الكتالوج من arprov بعد تكييفه. التشغيل يحتاج مصدراً مباشراً مصرحاً به.")
                             .setPositiveButton("عرض المواسم") { _, _ -> details(item) }.show()
