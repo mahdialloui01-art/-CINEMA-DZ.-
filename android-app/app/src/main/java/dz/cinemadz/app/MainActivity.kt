@@ -33,6 +33,34 @@ class MainActivity : Activity() {
     private var egyBestEpisodes: Map<Int, List<Int>> = emptyMap()
     private var egyBestEpisodePageUrls: Map<String, String> = emptyMap()
 
+    private fun isEgyBestPage(url: String): Boolean {
+        return try {
+            val host = Uri.parse(url).host?.lowercase()?.removePrefix("www.") ?: return false
+            (host == "egybest.co.in" || host.endsWith(".egybest.co.in")) &&
+                (Uri.parse(url).scheme == "https" || Uri.parse(url).scheme == "http")
+        } catch (_: Exception) { false }
+    }
+
+    private fun saveEpisodePageUrls(urls: Map<String, String>) {
+        egyBestEpisodePageUrls = urls
+        val json = JSONObject()
+        urls.forEach { (key, value) -> json.put(key, value) }
+        getSharedPreferences("cinema_catalog", MODE_PRIVATE).edit()
+            .putString("egybest_episode_pages", json.toString()).apply()
+    }
+
+    private fun restoreEpisodePageUrls() {
+        val raw = getSharedPreferences("cinema_catalog", MODE_PRIVATE)
+            .getString("egybest_episode_pages", "{}") ?: "{}"
+        egyBestEpisodePageUrls = try {
+            val json = JSONObject(raw)
+            json.keys().asSequence().mapNotNull { key ->
+                val value = json.optString(key)
+                if (isEgyBestPage(value)) key to value else null
+            }.toMap()
+        } catch (_: Exception) { emptyMap() }
+    }
+
     private val films = listOf(
         CinemaTitle("Big Buck Bunny", "فيلم مفتوح الحقوق", "2008", "مغامرة رسوم متحركة من Blender Foundation"),
         CinemaTitle("Sintel", "فيلم مفتوح الحقوق", "2010", "رحلة خيالية مؤثرة من Blender Foundation"),
@@ -65,6 +93,7 @@ class MainActivity : Activity() {
         window.statusBarColor = bg
         window.navigationBarColor = bg
         window.decorView.systemUiVisibility = 0
+        restoreEpisodePageUrls()
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(bg) }
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -334,7 +363,7 @@ class MainActivity : Activity() {
                 val seasonSelector = "a:contains(الموسم), a:contains(Season), .season-tab a, [href*=season], [href*=الموسم], [href*=mawsim]"
                 for (a in doc.select(seasonSelector)) {
                     val href = a.absUrl("href")
-                    if (href.isBlank() || !href.startsWith("https://www.egybest.co.in/")) continue
+                    if (href.isBlank() || !isEgyBestPage(href)) continue
                     val decoded = try { java.net.URLDecoder.decode(href, "UTF-8") } catch (_: Exception) { href }
                     if (decoded.contains("الحلقة") || decoded.contains("episode", true)) continue
                     val seasonNumber = Regex("(?:الموسم|season)[ ._-]*(\\d+)", RegexOption.IGNORE_CASE)
@@ -366,7 +395,7 @@ class MainActivity : Activity() {
                         val number = episodePattern.find(a.text() + " " + href)?.groupValues?.get(1)?.toIntOrNull()
                             ?: Regex("-(\\d+)-").findAll(href).lastOrNull()?.groupValues?.get(1)?.toIntOrNull()
                         val pageUrl = a.absUrl("href")
-                        if (number in 1..100 && pageUrl.startsWith("https://www.egybest.co.in/")) number!! to pageUrl else null
+                        if (number in 1..100 && isEgyBestPage(pageUrl)) number!! to pageUrl else null
                     }.distinctBy { it.first }
                     val episodeNumbers = numberedEpisodeLinks.map { it.first }.distinct().sorted()
                     numberedEpisodeLinks.forEach { (number, pageUrl) -> episodePageUrls["$seasonNumber:$number"] = pageUrl }
@@ -381,7 +410,7 @@ class MainActivity : Activity() {
                             .setPositiveButton("حسنًا", null).show()
                     } else {
                         egyBestEpisodes = episodesBySeason
-                        egyBestEpisodePageUrls = episodePageUrls
+                        saveEpisodePageUrls(episodePageUrls)
                         val summary = episodesBySeason.toSortedMap().entries.joinToString("\n") { "الموسم " + it.key + ": " + it.value.size + " حلقة (الأرقام: " + it.value.joinToString(", ") + ")" }
                         AlertDialog.Builder(this).setTitle("تم تحديث بيانات الكتالوج")
                             .setMessage(summary + "\n\nتم استخدام منطق قراءة الكتالوج من arprov بعد تكييفه. التشغيل يحتاج مصدراً مباشراً مصرحاً به.")
@@ -439,8 +468,11 @@ class MainActivity : Activity() {
             .setNeutralButton("فحص المصادر المباشرة") { _, _ ->
                 val episodePage = egyBestEpisodePageUrls["$season:$episode"]
                 if (episodePage.isNullOrBlank()) {
-                    AlertDialog.Builder(this).setMessage("لا يتوفر رابط صفحة الحلقة من تحديث الكتالوج. حدّث قائمة الحلقات أولاً.")
-                        .setPositiveButton("حسنًا", null).show()
+                    AlertDialog.Builder(this)
+                        .setTitle("يلزم تحديث روابط الحلقات")
+                        .setMessage("قائمة الحلقات المعروضة قد تكون أرقاماً افتراضية. سنحدّث الكتالوج الآن للحصول على رابط صفحة الحلقة، ثم اختر الحلقة وافحصها مجدداً.")
+                        .setPositiveButton("تحديث الكتالوج") { _, _ -> refreshEgyBestCatalog(item) }
+                        .setNegativeButton("إلغاء", null).show()
                 } else {
                     discoverPublishedDirectSources(item, season, episode, episodePage)
                 }
