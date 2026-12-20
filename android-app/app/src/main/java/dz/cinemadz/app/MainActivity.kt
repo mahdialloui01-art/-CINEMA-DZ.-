@@ -30,6 +30,7 @@ class MainActivity : Activity() {
     private lateinit var nav: LinearLayout
     private var tab = "الرئيسية"
     private val favorites = mutableSetOf<String>()
+    private var egyBestEpisodeCounts: Map<Int, Int> = emptyMap()
 
     private val films = listOf(
         CinemaTitle("Big Buck Bunny", "فيلم مفتوح الحقوق", "2008", "مغامرة رسوم متحركة من Blender Foundation"),
@@ -269,19 +270,27 @@ class MainActivity : Activity() {
         heading("عن العمل")
         message(item.description)
         if (item.name == "Vikings") {
-            message("تم تجهيز عرض المواسم والحلقات داخل CINEMA DZ. ربط EgyBest بالتشغيل الداخلي يحتاج واجهة بث موثّقة أو رابط فيديو مصرحاً به؛ لن نفتح صفحة الموقع أو نعرض زر تشغيل غير فعّال.")
+            message("حدّث بيانات المواسم والحلقات من صفحة الكتالوج. تُقرأ العناوين والأرقام فقط، دون استخراج روابط المشاهدة.")
+            body.addView(TextView(this).apply {
+                text = "تحديث قائمة الحلقات من EgyBest"
+                gravity = Gravity.CENTER; textSize = 13f; typeface = Typeface.DEFAULT_BOLD
+                setTextColor(bg); background = shape(gold, 15)
+                setPadding(dp(16), dp(13), dp(16), dp(13))
+                setOnClickListener { refreshEgyBestCatalog(item) }
+            }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
         }
         if (item.seasons > 0) {
             heading("المواسم")
             val episodes = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
             for (s in 1..item.seasons) {
                 val season = TextView(this).apply {
-                    text = "الموسم  $s     +"; textSize = 14f; setTextColor(white)
+                    val count = egyBestEpisodeCounts[s] ?: item.episodeCounts.getOrNull(s - 1) ?: 10
+                    text = "الموسم  $s  •  $count حلقة     +"; textSize = 14f; setTextColor(white)
                     setPadding(dp(15), dp(15), dp(15), dp(15)); background = shape(surface, 14)
                     setOnClickListener {
                         episodes.removeAllViews()
                         headingIn(episodes, "حلقات الموسم $s")
-                        val episodeTotal = item.episodeCounts.getOrNull(s - 1) ?: 10
+                        val episodeTotal = egyBestEpisodeCounts[s] ?: item.episodeCounts.getOrNull(s - 1) ?: 10
                         for (e in 1..episodeTotal) episodes.addView(TextView(this@MainActivity).apply {
                             text = "▶   الحلقة $e من $episodeTotal"; textSize = 13f; setTextColor(muted)
                             setPadding(dp(15), dp(13), dp(15), dp(13))
@@ -301,6 +310,69 @@ class MainActivity : Activity() {
                 setOnClickListener { Toast.makeText(this@MainActivity, "أضف مصدر فيديو مرخّص لتفعيل المشاهدة.", Toast.LENGTH_LONG).show() }
             })
         }
+    }
+
+
+    // Metadata-only refresh: never reads iframe, player configuration or media URLs.
+    private fun refreshEgyBestCatalog(item: CinemaTitle) {
+        val progress = AlertDialog.Builder(this)
+            .setTitle("تحديث الكتالوج")
+            .setMessage("جارٍ قراءة بيانات المواسم والحلقات فقط...")
+            .setNegativeButton("إخفاء", null).create()
+        progress.show()
+        Thread {
+            try {
+                val url = "https://www.egybest.co.in/titles/1351/hd-mtrjm-vikings-2013-mslsl"
+                val doc = org.jsoup.Jsoup.connect(url)
+                    .userAgent("Mozilla/5.0 (Linux; Android 10) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36")
+                    .timeout(15000).followRedirects(true).get()
+                val seasonLinks = linkedMapOf<Int, String>()
+                val seasonRegex = Regex("(?:الموسم|season)[^0-9]{0,8}(\\d+)", RegexOption.IGNORE_CASE)
+                for (a in doc.select("a[href]")) {
+                    val href = a.absUrl("href")
+                    val match = seasonRegex.find(a.text() + " " + href) ?: continue
+                    val number = match.groupValues[1].toIntOrNull() ?: continue
+                    if (number in 1..20 && href.startsWith("https://www.egybest.co.in/")) seasonLinks[number] = href
+                }
+                val counts = linkedMapOf<Int, Int>()
+                val targets = if (seasonLinks.isEmpty()) mapOf(1 to url) else seasonLinks
+                for ((seasonNumber, seasonUrl) in targets.toSortedMap()) {
+                    val page = if (seasonUrl == url) doc else org.jsoup.Jsoup.connect(seasonUrl)
+                        .userAgent("Mozilla/5.0 (Linux; Android 10) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36")
+                        .timeout(15000).followRedirects(true).get()
+                    val episodes = linkedSetOf<Int>()
+                    for (a in page.select(".all-episodes a, .episodes a, .season-episodes a, a[href]")) {
+                        val marker = a.text() + " " + a.attr("href")
+                        if (!marker.contains("الحلقة", true) && !marker.contains("episode", true) && !marker.contains("ep-", true)) continue
+                        val ep = Regex("(?:الحلقة|episode|ep)[^0-9]{0,6}(\\d+)", RegexOption.IGNORE_CASE)
+                            .find(marker)?.groupValues?.get(1)?.toIntOrNull()
+                        if (ep != null && ep in 1..100) episodes.add(ep)
+                    }
+                    if (episodes.isNotEmpty()) counts[seasonNumber] = episodes.size
+                }
+                runOnUiThread {
+                    progress.dismiss()
+                    if (counts.isEmpty()) {
+                        AlertDialog.Builder(this).setTitle("لم تُعثر على بيانات حلقات")
+                            .setMessage("لم تعرض الصفحة روابط مواسم وحلقات قابلة للقراءة. لم يتم استخراج أي رابط تشغيل.")
+                            .setPositiveButton("حسنًا", null).show()
+                    } else {
+                        egyBestEpisodeCounts = counts
+                        val summary = counts.toSortedMap().entries.joinToString("\n") { "الموسم " + it.key + ": " + it.value + " حلقة" }
+                        AlertDialog.Builder(this).setTitle("تم تحديث بيانات الكتالوج")
+                            .setMessage(summary + "\n\nهذه بيانات وصفية فقط؛ التشغيل الداخلي يحتاج رابط بث مرخّصاً.")
+                            .setPositiveButton("عرض المواسم") { _, _ -> details(item) }.show()
+                    }
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    progress.dismiss()
+                    AlertDialog.Builder(this).setTitle("تعذر تحديث الكتالوج")
+                        .setMessage("قد يكون الموقع غيّر النطاق أو بنية الصفحة أو منع الاتصال. " + (e.message ?: "خطأ اتصال"))
+                        .setPositiveButton("حسنًا", null).show()
+                }
+            }
+        }.start()
     }
 
     private fun sourceKey(item: CinemaTitle, season: Int, episode: Int): String =
