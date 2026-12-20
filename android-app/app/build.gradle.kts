@@ -26,6 +26,7 @@ android {
 }
 
 dependencies {
+    implementation("org.jsoup:jsoup:1.18.3")
     implementation("androidx.media3:media3-exoplayer:1.6.1")
     implementation("androidx.media3:media3-ui:1.6.1")
     implementation("androidx.media3:media3-exoplayer-hls:1.6.1")
