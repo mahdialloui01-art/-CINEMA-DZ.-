@@ -313,7 +313,8 @@ class MainActivity : Activity() {
     }
 
 
-    // Metadata-only refresh: never reads iframe, player configuration or media URLs.
+    // Adapted metadata-only parsing patterns from ramailo1/arprov EgyBestProvider (MIT).
+    // This method intentionally does not inspect server lists, iframes, player scripts or media URLs.
     private fun refreshEgyBestCatalog(item: CinemaTitle) {
         val progress = AlertDialog.Builder(this)
             .setTitle("تحديث الكتالوج")
@@ -322,45 +323,60 @@ class MainActivity : Activity() {
         progress.show()
         Thread {
             try {
-                val url = "https://www.egybest.co.in/titles/1351/hd-mtrjm-vikings-2013-mslsl"
-                val doc = org.jsoup.Jsoup.connect(url)
+                val baseUrl = "https://www.egybest.co.in/titles/1351/hd-mtrjm-vikings-2013-mslsl"
+                val client = org.jsoup.Jsoup.newSession()
                     .userAgent("Mozilla/5.0 (Linux; Android 10) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36")
-                    .timeout(15000).followRedirects(true).get()
+                    .timeout(15000)
+                val doc = client.newRequest(baseUrl).get()
                 val seasonLinks = linkedMapOf<Int, String>()
-                val seasonRegex = Regex("(?:الموسم|season)[^0-9]{0,8}(\\d+)", RegexOption.IGNORE_CASE)
-                for (a in doc.select("a[href]")) {
+                val seasonSelector = "a:contains(الموسم), a:contains(Season), .season-tab a, [href*=season], [href*=الموسم], [href*=mawsim]"
+                for (a in doc.select(seasonSelector)) {
                     val href = a.absUrl("href")
-                    val match = seasonRegex.find(a.text() + " " + href) ?: continue
-                    val number = match.groupValues[1].toIntOrNull() ?: continue
-                    if (number in 1..20 && href.startsWith("https://www.egybest.co.in/")) seasonLinks[number] = href
+                    if (href.isBlank() || !href.startsWith("https://www.egybest.co.in/")) continue
+                    val decoded = try { java.net.URLDecoder.decode(href, "UTF-8") } catch (_: Exception) { href }
+                    if (decoded.contains("الحلقة") || decoded.contains("episode", true)) continue
+                    val seasonNumber = Regex("(?:الموسم|season)[ ._-]*(\\d+)", RegexOption.IGNORE_CASE)
+                        .find(a.text() + " " + decoded)?.groupValues?.get(1)?.toIntOrNull()
+                        ?: Regex("(?:season|mawsim)[-_]?(\\d+)", RegexOption.IGNORE_CASE)
+                            .find(decoded)?.groupValues?.get(1)?.toIntOrNull()
+                    if (seasonNumber != null && seasonNumber in 1..20) seasonLinks[seasonNumber] = href
                 }
+
+                val targets = if (seasonLinks.isEmpty()) mapOf(1 to baseUrl) else seasonLinks.toSortedMap()
                 val counts = linkedMapOf<Int, Int>()
-                val targets = if (seasonLinks.isEmpty()) mapOf(1 to url) else seasonLinks
-                for ((seasonNumber, seasonUrl) in targets.toSortedMap()) {
-                    val page = if (seasonUrl == url) doc else org.jsoup.Jsoup.connect(seasonUrl)
-                        .userAgent("Mozilla/5.0 (Linux; Android 10) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36")
-                        .timeout(15000).followRedirects(true).get()
-                    val episodes = linkedSetOf<Int>()
-                    for (a in page.select(".all-episodes a, .episodes a, .season-episodes a, a[href]")) {
-                        val marker = a.text() + " " + a.attr("href")
-                        if (!marker.contains("الحلقة", true) && !marker.contains("episode", true) && !marker.contains("ep-", true)) continue
-                        val ep = Regex("(?:الحلقة|episode|ep)[^0-9]{0,6}(\\d+)", RegexOption.IGNORE_CASE)
-                            .find(marker)?.groupValues?.get(1)?.toIntOrNull()
-                        if (ep != null && ep in 1..100) episodes.add(ep)
+                val episodePattern = Regex("(?:الحلقة|episode|ep)[\\s._-]*(\\d+)", RegexOption.IGNORE_CASE)
+                for ((seasonNumber, seasonUrl) in targets) {
+                    val seasonDoc = if (seasonUrl == baseUrl) doc else client.newRequest(seasonUrl).get()
+                    val episodeLinks = seasonDoc.select(".all-episodes a").ifEmpty {
+                        val titleWords = seasonDoc.selectFirst(".postTitle h1, h1.title, h1")
+                            ?.text()?.lowercase()?.split(Regex("\\W+"))?.filter { it.length >= 3 }.orEmpty()
+                        seasonDoc.select(".movies_small .postBlock a, .episodes a, .season-episodes a, m a")
+                            .filter { a ->
+                                val href = a.attr("href").lowercase()
+                                val label = a.text().lowercase()
+                                (label.contains("الحلقة") || label.contains("episode") || href.contains("الحلقة") || href.contains("episode") || href.contains("ep-")) &&
+                                    (titleWords.isEmpty() || titleWords.any { it in href || it in label })
+                            }
                     }
-                    if (episodes.isNotEmpty()) counts[seasonNumber] = episodes.size
+                    val episodeNumbers = episodeLinks.mapNotNull { a ->
+                        val href = try { java.net.URLDecoder.decode(a.attr("href"), "UTF-8") } catch (_: Exception) { a.attr("href") }
+                        episodePattern.find(a.text() + " " + href)?.groupValues?.get(1)?.toIntOrNull()
+                            ?: Regex("-(\\d+)-").findAll(href).lastOrNull()?.groupValues?.get(1)?.toIntOrNull()
+                    }.filter { it in 1..100 }.distinct()
+                    if (episodeNumbers.isNotEmpty()) counts[seasonNumber] = episodeNumbers.size
                 }
+
                 runOnUiThread {
                     progress.dismiss()
                     if (counts.isEmpty()) {
                         AlertDialog.Builder(this).setTitle("لم تُعثر على بيانات حلقات")
-                            .setMessage("لم تعرض الصفحة روابط مواسم وحلقات قابلة للقراءة. لم يتم استخراج أي رابط تشغيل.")
+                            .setMessage("لم تعرض الصفحة روابط مواسم وحلقات قابلة للقراءة وفق بنية المزوّد. لم يتم استخراج أي رابط تشغيل.")
                             .setPositiveButton("حسنًا", null).show()
                     } else {
                         egyBestEpisodeCounts = counts
                         val summary = counts.toSortedMap().entries.joinToString("\n") { "الموسم " + it.key + ": " + it.value + " حلقة" }
                         AlertDialog.Builder(this).setTitle("تم تحديث بيانات الكتالوج")
-                            .setMessage(summary + "\n\nهذه بيانات وصفية فقط؛ التشغيل الداخلي يحتاج رابط بث مرخّصاً.")
+                            .setMessage(summary + "\n\nتم استخدام منطق قراءة الكتالوج من arprov بعد تكييفه. التشغيل يحتاج مصدراً مباشراً مصرحاً به.")
                             .setPositiveButton("عرض المواسم") { _, _ -> details(item) }.show()
                     }
                 }
@@ -368,7 +384,7 @@ class MainActivity : Activity() {
                 runOnUiThread {
                     progress.dismiss()
                     AlertDialog.Builder(this).setTitle("تعذر تحديث الكتالوج")
-                        .setMessage("قد يكون الموقع غيّر النطاق أو بنية الصفحة أو منع الاتصال. " + (e.message ?: "خطأ اتصال"))
+                        .setMessage("تعذر الاتصال أو تغيّرت بنية الموقع/نطاقه. " + (e.message ?: "خطأ اتصال"))
                         .setPositiveButton("حسنًا", null).show()
                 }
             }
