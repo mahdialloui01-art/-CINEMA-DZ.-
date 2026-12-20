@@ -270,6 +270,20 @@ class MainActivity : Activity() {
         message(item.description)
         if (item.name == "Vikings") {
             body.addView(TextView(this).apply {
+                text = "فتح صفحة EgyBest داخل التطبيق"
+                gravity = Gravity.CENTER
+                textSize = 14f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(bg)
+                background = shape(gold, 15)
+                setPadding(dp(16), dp(14), dp(16), dp(14))
+                setOnClickListener {
+                    startActivity(Intent(this@MainActivity, WebViewActivity::class.java)
+                        .putExtra("url", "https://www.egybest.co.in/titles/1351/hd-mtrjm-vikings-2013-mslsl"))
+                }
+            }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
+            message("تُعرض صفحة الموقع داخل CINEMA DZ. تشغيل الفيديو داخل مشغّلنا يعتمد على دعم الموقع للمشاهدة المضمّنة؛ لا يتم استخراج روابط بث مخفية.")
+            body.addView(TextView(this).apply {
                 text = "تحقق من المشاهدة عبر Netflix  ↗"
                 gravity = Gravity.CENTER
                 textSize = 14f
